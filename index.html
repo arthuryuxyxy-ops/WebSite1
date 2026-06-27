@@ -500,6 +500,9 @@
       appendLine('<span class="prompt-mark">&gt;</span> <span class="user-input">' + escapeHtml(value) + "</span>");
       input.value = "";
 
+      input.disabled = true;
+
+      // ===== atmospheric "processing" lines (unchanged) =====
       setTimeout(() => {
         appendLine('<span class="boot">&gt; Content submitted for review...</span>');
       }, 600);
@@ -509,20 +512,42 @@
         appendLine('<span class="boot">&gt; Generating standardized version for you...</span>');
       }, 1600);
 
-      setTimeout(() => {
+      // ===== call the real AI standardization engine =====
+      // 1) Deploy the Cloudflare Worker (see worker.js).
+      // 2) Paste your Worker URL below, replacing the placeholder.
+      const WORKER_URL = "https://silent-breeze-cd10.huang-ziyue-art.workers.dev";
+
+      // fallback used if the AI ever fails — keeps the piece from visibly breaking
+      const FALLBACK_STANDARD   = "I will actively integrate into the group, love life, and proactively improve myself.";
+      const FALLBACK_SUGGESTION = "Please continue to maintain a quantifiable, manageable, and assessable growth status.";
+
+      function renderResult(standardText, suggestionText) {
         appendLine('<span class="tag">Standard Output</span>');
-        appendLine('<span class="standard-output">"I will actively integrate into the group, love life, and proactively improve myself."</span>');
+        appendLine('<span class="standard-output">"' + escapeHtml(standardText) + '"</span>');
         appendLine('<br>');
         appendLine('<span class="tag">System Suggestion</span>');
-        appendLine('<span class="system-suggestion">Please continue to maintain a quantifiable, manageable, and assessable growth status.</span>');
+        appendLine('<span class="system-suggestion">' + escapeHtml(suggestionText) + '</span>');
         appendLine('<br>');
         appendLine('<span class="boot">&gt; Record archived.</span>');
         appendLine('<span class="boot">&gt; This window will reset in 10 seconds.</span>');
-      }, 3000);
+        setTimeout(() => location.reload(), 12000);
+      }
 
-      setTimeout(() => {
-        location.reload();
-      }, 12000);
+      fetch(WORKER_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ input: value })
+      })
+        .then(r => r.json())
+        .then(data => {
+          const standard   = (data && data.standard)   ? data.standard   : FALLBACK_STANDARD;
+          const suggestion = (data && data.suggestion) ? data.suggestion : FALLBACK_SUGGESTION;
+          // small delay so the "Generating..." line is readable before the result lands
+          setTimeout(() => renderResult(standard, suggestion), 1200);
+        })
+        .catch(() => {
+          setTimeout(() => renderResult(FALLBACK_STANDARD, FALLBACK_SUGGESTION), 1200);
+        });
     }
   });
 
